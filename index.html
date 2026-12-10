@@ -13,39 +13,42 @@
   .screen { display: none; flex-direction: column; gap: 14px; align-items: center; }
   .screen.active { display: flex; }
   h1 { margin: 4px 0 0; font-size: 1.5rem; }
-  p.sub { margin: 0; opacity: .7; font-size: .9rem; text-align: center; }
+  p.sub, .subtxt { margin: 0; opacity: .75; font-size: .9rem; text-align: center; max-width: 480px; }
   .col { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 480px; }
-  input[type=text] {
-    width: 100%; padding: 16px; font-size: 1.1rem; border-radius: 12px;
+  input[type=text], input[type=number], select {
+    width: 100%; padding: 14px; font-size: 1.05rem; border-radius: 12px;
     border: 2px solid #3a3a4a; background: #1e1e2a; color: #fff; text-align: center;
   }
-  input#codeInput { text-transform: uppercase; letter-spacing: .4em; font-weight: 800; }
+  input#codeInput { text-transform: uppercase; letter-spacing: .4em; font-weight: 800; padding: 16px; font-size: 1.1rem; }
+  input#nameInput { padding: 16px; font-size: 1.1rem; }
   button, label.btn {
     border: 0; border-radius: 12px; padding: 16px; font-size: 1.05rem; font-weight: 700;
-    background: #6c5ce7; color: #fff; text-align: center; cursor: pointer;
+    background: #6c5ce7; color: #fff; text-align: center; cursor: pointer; display: block;
   }
   button.rec { background: #e5383b; }
   button.green { background: #00b894; }
   button.gray { background: #3a3a4a; }
   button:disabled { opacity: .35; cursor: not-allowed; }
-  #msg, #homeMsg, #lobbyMsg { min-height: 1.4em; text-align: center; font-size: .9rem; max-width: 480px; }
+  .msg { min-height: 1.4em; text-align: center; font-size: .92rem; max-width: 480px; }
   .err { color: #ff7675; }
   .warn { color: #fdcb6e; }
+  .ok { color: #55efc4; }
   hr { width: 100%; max-width: 480px; border: 0; border-top: 1px solid #2c2c3a; margin: 4px 0; }
+  input[type=file] { display: none; }
+  .hidden { display: none !important; }
 
-  /* lobby */
   .codeBox {
     font-size: 3rem; font-weight: 900; letter-spacing: .3em; padding: 10px 10px 10px 28px;
     background: #1e1e2a; border: 2px dashed #6c5ce7; border-radius: 16px;
   }
-  ul#players { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 8px; }
-  ul#players li {
-    background: #1e1e2a; border-radius: 12px; padding: 14px 16px; font-size: 1.1rem; font-weight: 600;
-    display: flex; justify-content: space-between;
+  ul.plist { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 8px; }
+  ul.plist li {
+    background: #1e1e2a; border-radius: 12px; padding: 12px 16px; font-size: 1.05rem; font-weight: 600;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
   }
-  ul#players li.me { border: 2px solid #00b894; }
+  ul.plist li.me { border: 2px solid #00b894; }
+  ul.plist li small { display: block; opacity: .65; font-weight: 400; font-size: .85rem; }
 
-  /* treino */
   .stage {
     position: relative; width: 100%; max-width: 480px; background: #000;
     border-radius: 14px; overflow: hidden; aspect-ratio: 16 / 9;
@@ -53,15 +56,26 @@
   }
   video { width: 100%; height: 100%; object-fit: contain; }
   #placeholder { position: absolute; opacity: .5; text-align: center; padding: 20px; }
-  #countdown {
+  .countdown {
     position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
     font-size: 6rem; font-weight: 800; background: rgba(0,0,0,.55);
   }
-  #recBadge {
+  .recBadge {
     position: absolute; top: 10px; left: 10px; background: #e5383b; color: #fff;
     padding: 4px 10px; border-radius: 999px; font-size: .8rem; font-weight: 700; display: none;
   }
-  input[type=file] { display: none; }
+  .turn {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 8px; text-align: center;
+    font-weight: 800; background: rgba(0,0,0,.65); font-size: 1rem;
+  }
+  .turn.me { background: #e5383b; }
+
+  /* editor de falas */
+  .pcard { background: #1e1e2a; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .pcard .row { display: flex; gap: 8px; align-items: center; }
+  .pcard .row span { min-width: 64px; font-size: .9rem; opacity: .8; }
+  .pcard .row button { padding: 10px 12px; font-size: 1rem; }
+  .pcard button.del { background: #3a3a4a; padding: 8px; font-size: .9rem; }
 </style>
 </head>
 <body>
@@ -76,7 +90,7 @@
     <hr>
     <input id="codeInput" type="text" maxlength="4" placeholder="CÓDIGO" autocomplete="off">
     <button id="btnJoin" class="green">🚪 Entrar na sala</button>
-    <div id="homeMsg"></div>
+    <div id="homeMsg" class="msg"></div>
     <hr>
     <button id="btnTrain" class="gray">🎧 Modo treino (sozinho)</button>
   </div>
@@ -88,10 +102,67 @@
   <p class="sub">Passe este código para os amigos:</p>
   <div id="lobbyCode" class="codeBox">----</div>
   <div class="col">
-    <ul id="players"></ul>
-    <div id="lobbyMsg"></div>
-    <button id="btnStart" disabled>▶️ Começar (em breve)</button>
+    <ul id="players" class="plist"></ul>
+    <div id="lobbyMsg" class="msg"></div>
+
+    <div id="hostPanel" class="col hidden">
+      <label id="vidLabel" class="btn" for="vidFile">📁 Escolher vídeo da galeria</label>
+      <input id="vidFile" type="file" accept="video/*">
+    </div>
+    <div id="videoStatus" class="msg"></div>
+
+    <!-- editor de falas (só anfitrião) -->
+    <div id="editorBox" class="col hidden">
+      <hr>
+      <h3 style="margin:0;text-align:center">🎭 Falas</h3>
+      <p class="subtxt">Combinem quem dubla cada trecho. Use o vídeo para achar os segundos e toque em 📍 para marcar o tempo atual.</p>
+      <div class="stage"><video id="eVideo" controls playsinline muted preload="auto"></video></div>
+      <div id="eTime" class="subtxt">Tempo atual: 0.0s</div>
+      <div id="eParts" class="col"></div>
+      <button id="eAdd" class="gray">➕ Adicionar fala</button>
+      <button id="eSave" class="green">💾 Salvar falas</button>
+      <div id="eMsg" class="msg"></div>
+    </div>
+
+    <!-- lista de falas (jogadores) -->
+    <div id="lobbyPartsBox" class="col hidden">
+      <hr>
+      <h3 style="margin:0;text-align:center">🎭 Falas</h3>
+      <ul id="lobbyParts" class="plist"></ul>
+    </div>
+
+    <button id="btnStart" class="green" disabled>▶️ Começar</button>
     <button id="btnLeave" class="gray">⬅️ Sair da sala</button>
+  </div>
+</div>
+
+<!-- ============ GRAVAÇÃO EM GRUPO ============ -->
+<div id="sGame" class="screen">
+  <h1>🎬 Hora de dublar!</h1>
+  <div class="stage">
+    <video id="gVideo" playsinline muted preload="auto"></video>
+    <div id="gCountdown" class="countdown"></div>
+    <div id="gBadge" class="recBadge">● GRAVANDO</div>
+    <div id="gTurn" class="turn hidden"></div>
+  </div>
+  <div id="gMsg" class="msg"></div>
+  <div class="col">
+    <button id="gStop" class="rec hidden">⏹️ Parar tudo</button>
+    <button id="gRetry" class="gray hidden">🔁 Tentar de novo</button>
+    <button id="gForce" class="gray hidden">⏭️ Ver resultado agora (anfitrião)</button>
+  </div>
+</div>
+
+<!-- ============ RESULTADO ============ -->
+<div id="sResults" class="screen">
+  <h1>🏆 Cena dublada</h1>
+  <div class="stage"><video id="rVideo" playsinline muted preload="auto"></video></div>
+  <div class="col">
+    <div id="rMsg" class="msg"></div>
+    <button id="btnScene" class="green" disabled>▶️ Ver cena dublada</button>
+    <ul id="rList" class="plist"></ul>
+    <button id="btnNewRound" class="gray hidden">🔁 Nova rodada (anfitrião)</button>
+    <button id="btnLeave2" class="gray">⬅️ Sair da sala</button>
   </div>
 </div>
 
@@ -102,10 +173,10 @@
   <div class="stage">
     <div id="placeholder">Escolha um vídeo da galeria para começar</div>
     <video id="video" playsinline muted preload="auto"></video>
-    <div id="countdown"></div>
-    <div id="recBadge">● GRAVANDO</div>
+    <div id="countdown" class="countdown"></div>
+    <div id="recBadge" class="recBadge">● GRAVANDO</div>
   </div>
-  <div id="msg"></div>
+  <div id="msg" class="msg"></div>
   <div class="col">
     <label class="btn" for="file">📁 Escolher vídeo da galeria</label>
     <input id="file" type="file" accept="video/*">
@@ -124,24 +195,63 @@ const $ = id => document.getElementById(id);
 /* ================== CONFIGURAÇÃO DO SUPABASE ================== */
 const SUPABASE_URL = 'https://hfhljrfyrcganmgukhvz.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_7NYGS3TY1d3NSQnrg5C-yw_h2F3vrti';
+const BUCKET = 'dublagem';
+const MAX_SECONDS = 30;
+const MAX_MB = 40;
+const LEAD = 0.3;   // começa a gravar um pouquinho antes da fala
+const TAIL = 0.4;   // e termina um pouquinho depois
 let sb = null;
 try { sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch (e) {}
 
-/* ================== TELAS ================== */
+/* ================== UTILIDADES ================== */
 function show(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   $(id).classList.add('active');
 }
-function setMsg(el, text, kind = '') { el.textContent = text; el.className = kind; }
+function currentScreen() { const s = document.querySelector('.screen.active'); return s ? s.id : null; }
+function setMsg(el, text, kind = '') { el.textContent = text; el.className = 'msg ' + kind; }
+function pubUrl(path) { return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl; }
+function pickMime() {
+  return ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
+    .find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
+}
+function getDuration(url) {
+  return new Promise((res, rej) => {
+    const v = document.createElement('video');
+    v.preload = 'metadata';
+    v.onloadedmetadata = () => res(v.duration);
+    v.onerror = () => rej(new Error('video'));
+    v.src = url;
+  });
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const fmt = n => (Math.round(Number(n) * 10) / 10).toFixed(1) + 's';
 
-/* ================== SESSÃO (lembra a sala se recarregar) ================== */
+/* ================== SESSÃO ================== */
 let session = null; // { playerId, roomCode, name, isHost }
 function saveSession() { try { localStorage.setItem('dub_session', JSON.stringify(session)); } catch (e) {} }
 function clearSession() { session = null; try { localStorage.removeItem('dub_session'); } catch (e) {} }
 function loadSession() { try { return JSON.parse(localStorage.getItem('dub_session')); } catch (e) { return null; } }
 
-/* ================== SALAS ================== */
-const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // sem I e O para não confundir
+/* ================== ESTADO DA SALA ================== */
+let room = null, players = [], parts = [];
+let pollTimer = null, ticking = false;
+let localVideoUrl = null;
+let preparedFor = null;
+let recFlowFor = null;
+let myFlowDone = false;
+let uploadingVideo = false;
+let micOk = true;
+let draftParts = [];       // rascunho das falas (anfitrião)
+let draftInitFor = null;
+let lastPlayersSig = '';
+let lastResultsSig = '';
+
+function me() { return players.find(p => p.id === session.playerId); }
+function nameOf(id) { const p = players.find(x => x.id === id); return p ? p.name : '?'; }
+
+/* ================== CRIAR / ENTRAR ================== */
+const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 function genCode() {
   let c = '';
   for (let i = 0; i < 4; i++) c += LETTERS[Math.floor(Math.random() * LETTERS.length)];
@@ -153,6 +263,13 @@ function getName() {
   try { localStorage.setItem('dub_name', n); } catch (e) {}
   return n;
 }
+async function warmMic() {
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+    s.getTracks().forEach(t => t.stop());
+    micOk = true;
+  } catch (e) { micOk = false; }
+}
 
 $('btnCreate').addEventListener('click', async () => {
   if (!sb) return setMsg($('homeMsg'), 'Não consegui conectar ao servidor.', 'err');
@@ -160,12 +277,13 @@ $('btnCreate').addEventListener('click', async () => {
   setMsg($('homeMsg'), 'Criando sala...');
   $('btnCreate').disabled = true;
   try {
+    await warmMic();
     let code = null;
     for (let i = 0; i < 6; i++) {
       const c = genCode();
       const { error } = await sb.from('rooms').insert({ code: c });
       if (!error) { code = c; break; }
-      if (error.code !== '23505') throw error; // 23505 = código repetido, tenta outro
+      if (error.code !== '23505') throw error;
     }
     if (!code) throw new Error('Não achei um código livre.');
     const { data, error } = await sb.from('players')
@@ -188,9 +306,11 @@ $('btnJoin').addEventListener('click', async () => {
   setMsg($('homeMsg'), 'Entrando...');
   $('btnJoin').disabled = true;
   try {
-    const { data: room, error: e1 } = await sb.from('rooms').select('code').eq('code', code).maybeSingle();
+    await warmMic();
+    const { data: r, error: e1 } = await sb.from('rooms').select('code,status').eq('code', code).maybeSingle();
     if (e1) throw e1;
-    if (!room) { setMsg($('homeMsg'), 'Sala não encontrada. Confira o código.', 'err'); $('btnJoin').disabled = false; return; }
+    if (!r) { setMsg($('homeMsg'), 'Sala não encontrada. Confira o código.', 'err'); $('btnJoin').disabled = false; return; }
+    if (r.status !== 'lobby') { setMsg($('homeMsg'), 'Essa partida já começou. Espere a próxima rodada.', 'err'); $('btnJoin').disabled = false; return; }
     const { count } = await sb.from('players').select('id', { count: 'exact', head: true }).eq('room_code', code);
     if (count >= 8) { setMsg($('homeMsg'), 'Sala cheia (máx. 8).', 'err'); $('btnJoin').disabled = false; return; }
     const { data, error } = await sb.from('players')
@@ -205,61 +325,637 @@ $('btnJoin').addEventListener('click', async () => {
   $('btnJoin').disabled = false;
 });
 
-/* ================== LOBBY ================== */
-let pollTimer = null;
-
+/* ================== LOOP PRINCIPAL ================== */
 function enterLobby() {
   setMsg($('homeMsg'), '');
+  resetRoundLocal();
+  room = null; players = []; parts = [];
   $('lobbyCode').textContent = session.roomCode;
   show('sLobby');
-  refreshPlayers();
   clearInterval(pollTimer);
-  pollTimer = setInterval(refreshPlayers, 2000);
+  tick();
+  pollTimer = setInterval(tick, 2000);
 }
 
-async function refreshPlayers() {
-  if (!session) return;
-  const { data, error } = await sb.from('players').select('*')
-    .eq('room_code', session.roomCode).order('created_at');
-  if (error) { setMsg($('lobbyMsg'), 'Reconectando...', 'warn'); return; }
-  // se eu não estou mais na lista, a sala acabou (o anfitrião saiu)
-  if (!data.some(p => p.id === session.playerId)) {
-    leaveLocal('A sala foi encerrada.');
-    return;
+function resetRoundLocal() {
+  stopScene();
+  if (localVideoUrl) { try { URL.revokeObjectURL(localVideoUrl); } catch (e) {} }
+  localVideoUrl = null; preparedFor = null; recFlowFor = null; myFlowDone = false;
+  lastResultsSig = ''; draftParts = []; draftInitFor = null; lastPlayersSig = '';
+  decoded = {};
+  try { $('rVideo').pause(); $('gVideo').pause(); $('eVideo').pause(); } catch (e) {}
+}
+
+function leaveLocal(message) {
+  clearInterval(pollTimer);
+  resetRoundLocal();
+  clearSession();
+  room = null; players = []; parts = [];
+  show('sHome');
+  setMsg($('homeMsg'), message || '');
+}
+
+async function tick() {
+  if (!session || ticking) return;
+  ticking = true;
+  try {
+    const { data: r, error: e1 } = await sb.from('rooms').select('*').eq('code', session.roomCode).maybeSingle();
+    const { data: ps, error: e2 } = await sb.from('players').select('*').eq('room_code', session.roomCode).order('created_at');
+    const { data: pt, error: e3 } = await sb.from('parts').select('*').eq('room_code', session.roomCode).order('start_s');
+    if (e1 || e2 || e3) {
+      setMsg($('lobbyMsg'), 'Reconectando... ' + ((e3 && e3.message) || ''), 'warn');
+      ticking = false; return;
+    }
+    if (!r || !ps.some(p => p.id === session.playerId)) { leaveLocal('A sala foi encerrada.'); ticking = false; return; }
+    room = r; players = ps; parts = pt;
+
+    // anfitrião: quando todas as falas foram enviadas, vai para o resultado
+    if (session.isHost && room.status === 'recording' && parts.length && parts.every(p => p.audio_path)) {
+      await sb.from('rooms').update({ status: 'results' }).eq('code', session.roomCode);
+      room.status = 'results';
+    }
+
+    if (room.status === 'lobby') {
+      if (currentScreen() !== 'sLobby') { resetRoundLocal(); show('sLobby'); }
+      renderLobby();
+      maybePrepareVideo();
+    } else if (room.status === 'recording') {
+      maybePrepareVideo();
+      if (recFlowFor !== room.video_path) startRecordFlow();
+      else updateGameStatus();
+    } else if (room.status === 'results') {
+      if (currentScreen() !== 'sResults') show('sResults');
+      renderResults();
+    }
+  } catch (e) {
+    setMsg($('lobbyMsg'), 'Reconectando...', 'warn');
   }
+  ticking = false;
+}
+
+/* ================== LOBBY ================== */
+function renderLobby() {
+  const isHost = session.isHost;
   const ul = $('players');
   ul.innerHTML = '';
-  data.forEach(p => {
+  players.forEach(p => {
     const li = document.createElement('li');
     if (p.id === session.playerId) li.className = 'me';
     const left = document.createElement('span');
     left.textContent = p.name + (p.id === session.playerId ? ' (você)' : '');
     const right = document.createElement('span');
-    right.textContent = p.is_host ? '👑' : '';
+    right.textContent = (p.is_host ? '👑 ' : '') + (room.video_path ? (p.ready ? '✅' : '⏳') : '');
     li.append(left, right);
     ul.appendChild(li);
   });
-  setMsg($('lobbyMsg'), data.length < 2
-    ? 'Aguardando mais jogadores...'
-    : `${data.length} jogadores na sala.`);
-  $('btnStart').style.display = session.isHost ? '' : 'none';
+
+  $('hostPanel').classList.toggle('hidden', !isHost);
+  $('btnStart').classList.toggle('hidden', !isHost);
+
+  let lm = players.length < 2 ? 'Aguardando mais jogadores... (dá para testar sozinho também)' : `${players.length} jogadores na sala.`;
+  if (!micOk) lm += ' ⚠️ Microfone bloqueado: permita o microfone no navegador.';
+  setMsg($('lobbyMsg'), lm, micOk ? '' : 'warn');
+
+  if (!uploadingVideo) {
+    const m = me();
+    if (isHost) {
+      setMsg($('videoStatus'), room.video_path
+        ? 'Vídeo enviado ✅ Agora defina as falas e toque em Começar.'
+        : `Escolha um vídeo da galeria (até ${MAX_SECONDS}s).`, room.video_path ? 'ok' : '');
+    } else {
+      setMsg($('videoStatus'),
+        !room.video_path ? 'Aguardando o anfitrião escolher o vídeo...'
+        : (m && m.ready ? 'Vídeo pronto ✅ Aguardando o anfitrião começar...' : 'Baixando o vídeo...'),
+        room.video_path && m && m.ready ? 'ok' : '');
+    }
+  }
+
+  // editor (anfitrião) ou lista de falas (jogadores)
+  const showEditor = isHost && room.video_path && localVideoUrl;
+  $('editorBox').classList.toggle('hidden', !showEditor);
+  $('lobbyPartsBox').classList.toggle('hidden', isHost || !room.video_path);
+  if (showEditor) {
+    const eV = $('eVideo');
+    if (eV.dataset.src !== localVideoUrl) { eV.dataset.src = localVideoUrl; eV.src = localVideoUrl; }
+    if (draftInitFor !== room.video_path) {
+      draftParts = parts.map(p => ({ player_id: p.player_id, label: p.label || '', start: Number(p.start_s), end: Number(p.end_s) }));
+      draftInitFor = room.video_path;
+      renderEditor();
+    }
+    const psig = players.map(p => p.id + p.name).join('|');
+    if (psig !== lastPlayersSig) { lastPlayersSig = psig; renderEditor(); }
+  }
+  if (!isHost) renderLobbyParts();
+  updateStartBtn();
 }
 
-function leaveLocal(message) {
-  clearInterval(pollTimer);
-  clearSession();
-  show('sHome');
-  setMsg($('homeMsg'), message || '');
+function renderLobbyParts() {
+  const ul = $('lobbyParts');
+  ul.innerHTML = '';
+  if (!parts.length) {
+    const li = document.createElement('li');
+    li.textContent = 'O anfitrião ainda está definindo as falas...';
+    ul.appendChild(li);
+    return;
+  }
+  parts.forEach(p => {
+    const li = document.createElement('li');
+    if (p.player_id === session.playerId) li.className = 'me';
+    const left = document.createElement('span');
+    left.innerHTML = '';
+    const b = document.createElement('b');
+    b.textContent = nameOf(p.player_id) + (p.player_id === session.playerId ? ' (você)' : '');
+    const small = document.createElement('small');
+    small.textContent = (p.label ? p.label + ' · ' : '') + fmt(p.start_s) + ' → ' + fmt(p.end_s);
+    left.append(b, small);
+    li.appendChild(left);
+    ul.appendChild(li);
+  });
 }
 
-$('btnLeave').addEventListener('click', async () => {
+/* ---- editor de falas ---- */
+function normDraft(list) {
+  return JSON.stringify(list.map(d => ({
+    p: d.player_id, s: Math.round(Number(d.start) * 100) / 100,
+    e: Math.round(Number(d.end) * 100) / 100, l: (d.label || '').trim()
+  })).sort((a, b) => a.s - b.s || a.e - b.e));
+}
+function isDirty() {
+  const saved = parts.map(p => ({ player_id: p.player_id, label: p.label || '', start: Number(p.start_s), end: Number(p.end_s) }));
+  return normDraft(draftParts) !== normDraft(saved);
+}
+function refreshDirty() {
+  if (!session || !session.isHost || !room) return;
+  if (isDirty()) setMsg($('eMsg'), 'Você tem alterações não salvas. Toque em Salvar falas.', 'warn');
+  else setMsg($('eMsg'), parts.length ? 'Falas salvas ✅' : 'Adicione pelo menos uma fala.', parts.length ? 'ok' : '');
+  updateStartBtn();
+}
+function updateStartBtn() {
+  if (!session || !session.isHost || !room) return;
+  $('btnStart').disabled = !(room.video_path && !uploadingVideo && players.every(p => p.ready) && parts.length > 0 && !isDirty());
+}
+
+function renderEditor() {
+  const box = $('eParts');
+  box.innerHTML = '';
+  draftParts.forEach((dp, i) => {
+    if (!players.some(p => p.id === dp.player_id)) dp.player_id = players[0] ? players[0].id : null;
+    const card = document.createElement('div');
+    card.className = 'pcard';
+
+    const sel = document.createElement('select');
+    players.forEach(p => {
+      const o = document.createElement('option');
+      o.value = p.id; o.textContent = '🎤 ' + p.name; sel.appendChild(o);
+    });
+    sel.value = dp.player_id;
+    sel.onchange = () => { dp.player_id = sel.value; refreshDirty(); };
+
+    const lab = document.createElement('input');
+    lab.type = 'text'; lab.placeholder = 'Personagem (opcional)'; lab.value = dp.label || ''; lab.maxLength = 24;
+    lab.oninput = () => { dp.label = lab.value; refreshDirty(); };
+
+    const mkRow = (title, key) => {
+      const row = document.createElement('div'); row.className = 'row';
+      const sp = document.createElement('span'); sp.textContent = title;
+      const inp = document.createElement('input');
+      inp.type = 'number'; inp.step = '0.1'; inp.min = '0'; inp.inputMode = 'decimal';
+      inp.value = Number.isFinite(dp[key]) ? dp[key] : '';
+      inp.oninput = () => { dp[key] = parseFloat(inp.value); refreshDirty(); };
+      const pin = document.createElement('button');
+      pin.textContent = '📍'; pin.className = 'gray';
+      pin.onclick = () => {
+        const v = Math.round($('eVideo').currentTime * 10) / 10;
+        inp.value = v; dp[key] = v; refreshDirty();
+      };
+      row.append(sp, inp, pin);
+      return row;
+    };
+
+    const del = document.createElement('button');
+    del.textContent = '🗑️ Remover fala'; del.className = 'del';
+    del.onclick = () => { draftParts.splice(i, 1); renderEditor(); };
+
+    card.append(sel, lab, mkRow('Início', 'start'), mkRow('Fim', 'end'), del);
+    box.appendChild(card);
+  });
+  refreshDirty();
+}
+
+$('eVideo').addEventListener('timeupdate', () => {
+  $('eTime').textContent = 'Tempo atual: ' + fmt($('eVideo').currentTime);
+});
+$('eAdd').addEventListener('click', () => {
+  const t = Math.round($('eVideo').currentTime * 10) / 10;
+  draftParts.push({ player_id: players[0] ? players[0].id : null, label: '', start: t, end: Math.round((t + 3) * 10) / 10 });
+  renderEditor();
+});
+$('eSave').addEventListener('click', async () => {
+  const dur = $('eVideo').duration;
+  for (const d of draftParts) {
+    if (!d.player_id) return setMsg($('eMsg'), 'Escolha quem dubla cada fala.', 'err');
+    if (!(d.start >= 0) || !(d.end > d.start)) return setMsg($('eMsg'), 'Confira os tempos: o fim precisa ser maior que o início.', 'err');
+    if (Number.isFinite(dur) && d.end > dur + 0.5) return setMsg($('eMsg'), `Uma fala termina depois do fim do vídeo (${fmt(dur)}).`, 'err');
+  }
+  if (!draftParts.length) return setMsg($('eMsg'), 'Adicione pelo menos uma fala.', 'err');
+  $('eSave').disabled = true;
+  setMsg($('eMsg'), 'Salvando...', 'warn');
+  try {
+    const rows = draftParts.map(d => ({
+      room_code: session.roomCode, player_id: d.player_id, label: (d.label || '').trim() || null,
+      start_s: d.start, end_s: d.end
+    })).sort((a, b) => a.start_s - b.start_s);
+    const { error: e1 } = await sb.from('parts').delete().eq('room_code', session.roomCode);
+    if (e1) throw e1;
+    const { error: e2 } = await sb.from('parts').insert(rows);
+    if (e2) throw e2;
+    await tick();
+    refreshDirty();
+  } catch (e) {
+    setMsg($('eMsg'), 'Erro ao salvar: ' + (e.message || e), 'err');
+  }
+  $('eSave').disabled = false;
+});
+
+/* ---- anfitrião escolhe o vídeo ---- */
+$('vidFile').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f || !session || !session.isHost || uploadingVideo) return;
+  const info = $('videoStatus');
+  const mb = f.size / 1048576;
+  if (mb > MAX_MB) return setMsg(info, `Vídeo muito grande (${mb.toFixed(0)} MB). Máximo ${MAX_MB} MB.`, 'err');
+  const url = URL.createObjectURL(f);
+  let dur;
+  try { dur = await getDuration(url); }
+  catch (err) { URL.revokeObjectURL(url); return setMsg(info, 'Não consegui ler esse vídeo. Tente outro.', 'err'); }
+  if (dur > MAX_SECONDS + 1) {
+    URL.revokeObjectURL(url);
+    return setMsg(info, `Vídeo com ${Math.round(dur)}s. O máximo é ${MAX_SECONDS}s.`, 'err');
+  }
+  uploadingVideo = true;
+  $('vidLabel').style.pointerEvents = 'none';
+  $('vidLabel').style.opacity = '.4';
+  $('btnStart').disabled = true;
+  setMsg(info, `Enviando vídeo (${mb.toFixed(1)} MB)... aguarde.`, 'warn');
+  try {
+    if (room && room.video_path) { try { await sb.storage.from(BUCKET).remove([room.video_path]); } catch (x) {} }
+    const ext = ((f.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '')) || 'mp4';
+    const path = `${session.roomCode}/video-${Date.now()}.${ext}`;
+    const { error } = await sb.storage.from(BUCKET).upload(path, f, { contentType: f.type || 'video/mp4', upsert: true });
+    if (error) throw error;
+    if (localVideoUrl) { try { URL.revokeObjectURL(localVideoUrl); } catch (x) {} }
+    localVideoUrl = url; preparedFor = path;
+    draftParts = []; draftInitFor = path;
+    await sb.from('parts').delete().eq('room_code', session.roomCode);
+    await sb.from('players').update({ ready: false }).eq('room_code', session.roomCode);
+    await sb.from('rooms').update({ video_path: path }).eq('code', session.roomCode);
+    await sb.from('players').update({ ready: true }).eq('id', session.playerId);
+    setMsg(info, 'Vídeo enviado ✅', 'ok');
+  } catch (err) {
+    URL.revokeObjectURL(url);
+    setMsg(info, 'Erro ao enviar o vídeo: ' + (err.message || err), 'err');
+  }
+  uploadingVideo = false;
+  $('vidLabel').style.pointerEvents = '';
+  $('vidLabel').style.opacity = '';
+  await tick();
+  renderEditor();
+});
+
+/* ---- jogadores baixam o vídeo ---- */
+let downloading = false;
+async function maybePrepareVideo() {
+  if (!room.video_path) { preparedFor = null; return; }
+  if (preparedFor === room.video_path || downloading) return;
+  downloading = true;
+  const path = room.video_path;
+  try {
+    const res = await fetch(pubUrl(path));
+    if (!res.ok) throw new Error('download');
+    const blob = await res.blob();
+    if (localVideoUrl) { try { URL.revokeObjectURL(localVideoUrl); } catch (x) {} }
+    localVideoUrl = URL.createObjectURL(blob);
+    preparedFor = path;
+    await sb.from('players').update({ ready: true }).eq('id', session.playerId);
+  } catch (e) { preparedFor = null; }
+  downloading = false;
+}
+
+$('btnStart').addEventListener('click', async () => {
+  if (!session.isHost) return;
+  $('btnStart').disabled = true;
+  await sb.from('rooms').update({ status: 'recording' }).eq('code', session.roomCode);
+  tick();
+});
+
+async function cleanupRoomFiles(code) {
+  try {
+    const { data } = await sb.storage.from(BUCKET).list(code);
+    if (data && data.length) await sb.storage.from(BUCKET).remove(data.map(f => `${code}/${f.name}`));
+  } catch (e) {}
+}
+async function leaveRoom() {
   const s = session;
   leaveLocal('');
   if (!s) return;
   try {
-    if (s.isHost) await sb.from('rooms').delete().eq('code', s.roomCode); // apaga sala e jogadores
-    else await sb.from('players').delete().eq('id', s.playerId);
+    if (s.isHost) {
+      await cleanupRoomFiles(s.roomCode);
+      await sb.from('rooms').delete().eq('code', s.roomCode);
+    } else {
+      await sb.from('players').delete().eq('id', s.playerId);
+    }
   } catch (e) {}
+}
+$('btnLeave').addEventListener('click', leaveRoom);
+$('btnLeave2').addEventListener('click', leaveRoom);
+
+/* ================== GRAVAÇÃO EM GRUPO ================== */
+const gVideo = $('gVideo');
+let stopRequested = false, retryAction = null, clipItems = [];
+
+async function startRecordFlow() {
+  if (!localVideoUrl) {
+    setMsg($('gMsg'), 'Baixando o vídeo...', 'warn');
+    if (currentScreen() !== 'sGame') show('sGame');
+    return;
+  }
+  recFlowFor = room.video_path;
+  myFlowDone = false;
+  show('sGame');
+  doRecording();
+}
+
+function gButtons(stop, retry, force) {
+  $('gStop').classList.toggle('hidden', !stop);
+  $('gRetry').classList.toggle('hidden', !retry);
+  $('gForce').classList.toggle('hidden', !force);
+}
+function setTurn(text, mine) {
+  const el = $('gTurn');
+  el.classList.toggle('hidden', !text);
+  el.textContent = text || '';
+  el.classList.toggle('me', !!mine);
+}
+
+function buildWindows(list) {
+  const w = list.map(p => ({ part: p, s: Math.max(0, Number(p.start_s) - LEAD), e: Number(p.end_s) + TAIL }));
+  for (let i = 1; i < w.length; i++) {
+    const prev = w[i - 1], cur = w[i];
+    if (cur.s < prev.e) {
+      const mid = Math.max(Number(prev.part.start_s), Math.min(Number(cur.part.start_s), (Number(prev.part.end_s) + Number(cur.part.start_s)) / 2));
+      prev.e = Math.min(prev.e, mid);
+      cur.s = Math.max(cur.s, mid);
+    }
+  }
+  return w;
+}
+
+async function doRecording() {
+  gButtons(false, false, false);
+  setTurn('');
+  clipItems = [];
+  stopRequested = false;
+  const roundParts = parts.slice();
+  const mine = roundParts.filter(p => p.player_id === session.playerId).sort((a, b) => a.start_s - b.start_s);
+  const wins = buildWindows(mine);
+
+  setMsg($('gMsg'), mine.length ? 'Prepare-se! Você tem ' + mine.length + ' fala(s).' : 'Você não tem falas nesta cena. Só assista! 👀');
+  gVideo.muted = true;
+  gVideo.src = localVideoUrl;
+  try { await new Promise((res, rej) => { gVideo.onloadedmetadata = res; gVideo.onerror = rej; setTimeout(res, 4000); }); } catch (e) {}
+  gVideo.currentTime = 0;
+
+  let stream = null;
+  if (mine.length) {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    } catch (e) {
+      setMsg($('gMsg'), 'Sem acesso ao microfone. Permita o microfone e toque em "Tentar de novo".', 'err');
+      retryAction = doRecording; gButtons(false, true, false);
+      return;
+    }
+  }
+  const mime = pickMime();
+
+  const cd = $('gCountdown');
+  cd.style.display = 'flex';
+  for (let n = 3; n >= 1; n--) { cd.textContent = n; await sleep(1000); }
+  cd.style.display = 'none';
+
+  gVideo.play();
+  gButtons(true, false, false);
+  setMsg($('gMsg'), '');
+
+  let idx = 0, active = null;
+  const clipPromises = [];
+
+  function startActive(t) {
+    const w = wins[idx++];
+    const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    const chunks = [];
+    rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    const stoppedP = new Promise(res => { rec.onstop = res; });
+    rec.start();
+    active = { w, rec, chunks, offset: t, stoppedP };
+    $('gBadge').style.display = 'block';
+  }
+  function stopActive() {
+    if (!active) return;
+    const a = active; active = null;
+    try { a.rec.stop(); } catch (e) {}
+    $('gBadge').style.display = 'none';
+    clipPromises.push(a.stoppedP.then(() => {
+      const blob = new Blob(a.chunks, { type: a.rec.mimeType || 'audio/webm' });
+      const item = { part: a.w.part, blob, offset: a.offset, done: false, promise: null };
+      clipItems.push(item);
+      item.promise = uploadClip(item);
+    }));
+  }
+
+  await new Promise(resolve => {
+    function frame() {
+      if (stopRequested || gVideo.ended || gVideo.paused && gVideo.currentTime > 0 && gVideo.currentTime >= (gVideo.duration || 0) - 0.05) {
+        stopActive(); resolve(); return;
+      }
+      const t = gVideo.currentTime;
+      if (active && t >= active.w.e) stopActive();
+      while (!active && idx < wins.length && t >= wins[idx].e) idx++; // fala perdida
+      if (!active && idx < wins.length && t >= wins[idx].s) startActive(t);
+
+      if (active) {
+        const lb = active.w.part.label;
+        setTurn('🎙️ SUA VEZ!' + (lb ? ' — ' + lb : ''), true);
+      } else if (idx < wins.length) {
+        const wait = Math.max(0, Number(wins[idx].part.start_s) - t);
+        setTurn('Aguarde... sua fala em ' + wait.toFixed(0) + 's', false);
+      } else {
+        setTurn(mine.length ? 'Você terminou 🎉' : 'Só assista 👀', false);
+      }
+      requestAnimationFrame(frame);
+    }
+    frame();
+  });
+
+  gVideo.pause();
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  $('gBadge').style.display = 'none';
+  setTurn('');
+  gButtons(false, false, false);
+  await Promise.all(clipPromises);
+  await Promise.all(clipItems.map(i => i.promise));
+  finishUploads();
+}
+
+async function uploadClip(item) {
+  try {
+    const ext = item.blob.type.includes('mp4') ? 'm4a' : 'webm';
+    const path = `${session.roomCode}/part-${item.part.id}-${Date.now()}.${ext}`;
+    const { error } = await sb.storage.from(BUCKET).upload(path, item.blob, { contentType: item.blob.type, upsert: true });
+    if (error) throw error;
+    const { error: e2 } = await sb.from('parts')
+      .update({ audio_path: path, offset_s: Math.round(item.offset * 1000) / 1000 }).eq('id', item.part.id);
+    if (e2) throw e2;
+    item.done = true;
+  } catch (e) { item.done = false; item.err = e; }
+}
+
+async function finishUploads() {
+  const pending = clipItems.filter(i => !i.done);
+  if (pending.length) {
+    setMsg($('gMsg'), 'Erro ao enviar uma fala: ' + ((pending[0].err && pending[0].err.message) || 'tente de novo'), 'err');
+    retryAction = async () => {
+      gButtons(false, false, false);
+      setMsg($('gMsg'), 'Reenviando...', 'warn');
+      await Promise.all(clipItems.filter(i => !i.done).map(i => uploadClip(i)));
+      finishUploads();
+    };
+    gButtons(false, true, false);
+    return;
+  }
+  myFlowDone = true;
+  updateGameStatus();
+  tick();
+}
+
+function updateGameStatus() {
+  if (!myFlowDone) return;
+  const done = parts.filter(p => p.audio_path).length;
+  setMsg($('gMsg'), `Tudo enviado ✅ Aguardando os outros (${done}/${parts.length} falas)...`, 'ok');
+  $('gForce').classList.toggle('hidden', !session.isHost);
+}
+
+$('gStop').addEventListener('click', () => { stopRequested = true; });
+$('gRetry').addEventListener('click', () => { if (retryAction) retryAction(); });
+$('gForce').addEventListener('click', async () => {
+  if (!session.isHost) return;
+  await sb.from('rooms').update({ status: 'results' }).eq('code', session.roomCode);
+  tick();
+});
+
+/* ================== RESULTADO: CENA COMPLETA ================== */
+const rVideo = $('rVideo');
+let audioCtx = null, decoded = {}, sceneSources = [], scenePlaying = false;
+
+function getCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+async function decodeAll() {
+  const withAudio = parts.filter(p => p.audio_path);
+  let failed = 0;
+  for (const p of withAudio) {
+    if (decoded[p.audio_path]) continue;
+    try {
+      const res = await fetch(pubUrl(p.audio_path));
+      const buf = await res.arrayBuffer();
+      decoded[p.audio_path] = await getCtx().decodeAudioData(buf);
+    } catch (e) { failed++; }
+  }
+  const ready = withAudio.length > 0 && withAudio.every(p => decoded[p.audio_path]);
+  $('btnScene').disabled = !ready;
+  if (ready) setMsg($('rMsg'), 'Pronto! Toque em "Ver cena dublada".', 'ok');
+  else if (failed) setMsg($('rMsg'), 'Algumas dublagens não carregaram.', 'warn');
+}
+
+let decoding = false;
+function renderResults() {
+  $('btnNewRound').classList.toggle('hidden', !session.isHost);
+  const sig = parts.map(p => p.id + (p.audio_path || '') + (p.offset_s || '')).join('|');
+  if (sig === lastResultsSig) return;
+  lastResultsSig = sig;
+  if (localVideoUrl && rVideo.dataset.src !== localVideoUrl) { rVideo.dataset.src = localVideoUrl; rVideo.src = localVideoUrl; }
+
+  const ul = $('rList');
+  ul.innerHTML = '';
+  parts.forEach(p => {
+    const li = document.createElement('li');
+    if (p.player_id === session.playerId) li.className = 'me';
+    const left = document.createElement('span');
+    const b = document.createElement('b');
+    b.textContent = nameOf(p.player_id);
+    const small = document.createElement('small');
+    small.textContent = (p.label ? p.label + ' · ' : '') + fmt(p.start_s) + ' → ' + fmt(p.end_s);
+    left.append(b, small);
+    const st = document.createElement('span');
+    st.textContent = p.audio_path ? '🎙️' : '—';
+    li.append(left, st);
+    ul.appendChild(li);
+  });
+
+  setMsg($('rMsg'), 'Carregando dublagens...', 'warn');
+  if (!decoding) { decoding = true; decodeAll().finally(() => { decoding = false; }); }
+}
+
+function stopScene() {
+  sceneSources.forEach(s => { try { s.stop(); } catch (e) {} });
+  sceneSources = [];
+  scenePlaying = false;
+  try { rVideo.pause(); } catch (e) {}
+  const b = $('btnScene');
+  if (b) b.textContent = '▶️ Ver cena dublada';
+}
+
+$('btnScene').addEventListener('click', async () => {
+  if (scenePlaying) { stopScene(); return; }
+  if (!localVideoUrl) return setMsg($('rMsg'), 'O vídeo não está disponível neste aparelho.', 'err');
+  const ctx = getCtx();
+  try { await ctx.resume(); } catch (e) {}
+  rVideo.muted = true;
+  rVideo.currentTime = 0;
+  try { await rVideo.play(); } catch (e) { return setMsg($('rMsg'), 'Não consegui tocar o vídeo.', 'err'); }
+  scenePlaying = true;
+  $('btnScene').textContent = '⏹️ Parar';
+  const cur = rVideo.currentTime;
+  const now = ctx.currentTime;
+  parts.forEach(p => {
+    const buf = p.audio_path && decoded[p.audio_path];
+    if (!buf) return;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(ctx.destination);
+    const when = now + (Number(p.offset_s || 0) - cur);
+    src.start(Math.max(when, now));
+    sceneSources.push(src);
+  });
+  setMsg($('rMsg'), 'Tocando a cena dublada...');
+});
+rVideo.addEventListener('ended', () => { stopScene(); setMsg($('rMsg'), 'Fim! 🎬'); });
+
+$('btnNewRound').addEventListener('click', async () => {
+  if (!session.isHost) return;
+  $('btnNewRound').disabled = true;
+  try {
+    const paths = [room.video_path, ...parts.map(p => p.audio_path)].filter(Boolean);
+    if (paths.length) { try { await sb.storage.from(BUCKET).remove(paths); } catch (e) {} }
+    await sb.from('parts').delete().eq('room_code', session.roomCode);
+    await sb.from('players').update({ ready: false }).eq('room_code', session.roomCode);
+    await sb.from('rooms').update({ video_path: null, status: 'lobby' }).eq('code', session.roomCode);
+  } catch (e) { setMsg($('rMsg'), 'Erro: ' + (e.message || e), 'err'); }
+  $('btnNewRound').disabled = false;
+  tick();
 });
 
 /* ================== MODO TREINO ================== */
@@ -290,7 +986,7 @@ $('file').addEventListener('change', e => {
     video.currentTime = 0.01;
     btnRec.disabled = false;
     const d = Math.round(video.duration);
-    if (video.duration > 30) say(`Vídeo com ${d}s. Para o jogo o ideal é até 30s, mas pode testar.`, 'warn');
+    if (video.duration > MAX_SECONDS) say(`Vídeo com ${d}s. Para o jogo o ideal é até ${MAX_SECONDS}s, mas pode testar.`, 'warn');
     else say(`Vídeo pronto (${d}s). Pode gravar!`);
   };
   video.onerror = () => say('Não consegui abrir esse vídeo. Tente outro.', 'err');
@@ -300,15 +996,12 @@ btnRec.addEventListener('click', async () => {
   if (recording) { stopRecording(); return; }
   let stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true }
-    });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   } catch (err) {
     say('Sem acesso ao microfone. Permita o microfone no navegador e tente de novo.', 'err');
     return;
   }
-  const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
-    .find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
+  const mime = pickMime();
   recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
   chunks = [];
   recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
@@ -324,10 +1017,7 @@ btnRec.addEventListener('click', async () => {
   btnRec.disabled = true; btnPlay.disabled = true; btnSave.disabled = true;
   video.pause(); video.currentTime = 0;
   countdown.style.display = 'flex';
-  for (let n = 3; n >= 1; n--) {
-    countdown.textContent = n;
-    await new Promise(r => setTimeout(r, 1000));
-  }
+  for (let n = 3; n >= 1; n--) { countdown.textContent = n; await sleep(1000); }
   countdown.style.display = 'none';
   recording = true;
   recorder.start();
