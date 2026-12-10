@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dublagem</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px; font-family: system-ui, sans-serif;
+    background: #14141c; color: #f2f2f7; min-height: 100vh;
+    display: flex; flex-direction: column; gap: 14px; align-items: center;
+  }
+  h1 { margin: 4px 0 0; font-size: 1.5rem; }
+  p.sub { margin: 0; opacity: .7; font-size: .9rem; text-align: center; }
+  .stage {
+    position: relative; width: 100%; max-width: 480px; background: #000;
+    border-radius: 14px; overflow: hidden; aspect-ratio: 16 / 9;
+    display: flex; align-items: center; justify-content: center;
+  }
+  video { width: 100%; height: 100%; object-fit: contain; }
+  #placeholder { position: absolute; opacity: .5; text-align: center; padding: 20px; }
+  #countdown {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    font-size: 6rem; font-weight: 800; background: rgba(0,0,0,.55);
+  }
+  #recBadge {
+    position: absolute; top: 10px; left: 10px; background: #e5383b; color: #fff;
+    padding: 4px 10px; border-radius: 999px; font-size: .8rem; font-weight: 700; display: none;
+  }
+  .btns { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 480px; }
+  button, label.btn {
+    border: 0; border-radius: 12px; padding: 16px; font-size: 1.05rem; font-weight: 700;
+    background: #6c5ce7; color: #fff; text-align: center; cursor: pointer;
+  }
+  button.rec { background: #e5383b; }
+  button.green { background: #00b894; }
+  button.gray { background: #3a3a4a; }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+  #msg { min-height: 1.4em; text-align: center; font-size: .9rem; max-width: 480px; }
+  #msg.err { color: #ff7675; }
+  #msg.warn { color: #fdcb6e; }
+  input[type=file] { display: none; }
+</style>
+</head>
+<body>
+  <h1>🎙️ Dublagem</h1>
+  <p class="sub">Dica: use fones de ouvido para o microfone não captar o som do vídeo.</p>
+
+  <div class="stage">
+    <div id="placeholder">Escolha um vídeo da galeria para começar</div>
+    <video id="video" playsinline muted preload="auto"></video>
+    <div id="countdown"></div>
+    <div id="recBadge">● GRAVANDO</div>
+  </div>
+
+  <div id="msg"></div>
+
+  <div class="btns">
+    <label class="btn" for="file">📁 Escolher vídeo da galeria</label>
+    <input id="file" type="file" accept="video/*">
+
+    <button id="btnRec" class="rec" disabled>🔴 Gravar minha dublagem</button>
+    <button id="btnPlay" class="green" disabled>▶️ Ouvir dublagem + vídeo</button>
+    <button id="btnSave" class="gray" disabled>💾 Baixar áudio da dublagem</button>
+  </div>
+
+  <audio id="audio" preload="auto"></audio>
+
+<script>
+const $ = id => document.getElementById(id);
+const video = $('video'), audio = $('audio');
+const btnRec = $('btnRec'), btnPlay = $('btnPlay'), btnSave = $('btnSave');
+const msg = $('msg'), countdown = $('countdown'), recBadge = $('recBadge');
+
+let recorder = null, chunks = [], recording = false;
+let audioBlob = null, audioUrl = null, videoUrl = null;
+
+function say(text, kind = '') { msg.textContent = text; msg.className = kind; }
+
+// 1) Escolher vídeo
+$('file').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  if (videoUrl) URL.revokeObjectURL(videoUrl);
+  videoUrl = URL.createObjectURL(f);
+  video.src = videoUrl;
+  video.muted = true;
+  $('placeholder').style.display = 'none';
+  audioBlob = null; btnPlay.disabled = true; btnSave.disabled = true;
+  video.onloadedmetadata = () => {
+    video.currentTime = 0.01;
+    btnRec.disabled = false;
+    const d = Math.round(video.duration);
+    if (video.duration > 30) say(`Vídeo com ${d}s. Para o jogo o ideal é até 30s, mas pode testar.`, 'warn');
+    else say(`Vídeo pronto (${d}s). Pode gravar!`);
+  };
+  video.onerror = () => say('Não consegui abrir esse vídeo. Tente outro.', 'err');
+});
+
+// 2) Gravar
+btnRec.addEventListener('click', async () => {
+  if (recording) { stopRecording(); return; }
+
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true }
+    });
+  } catch (err) {
+    say('Sem acesso ao microfone. Permita o microfone no Chrome e tente de novo.', 'err');
+    return;
+  }
+
+  const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
+    .find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
+  recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  chunks = [];
+  recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  recorder.onstop = () => {
+    stream.getTracks().forEach(t => t.stop());
+    audioBlob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
+    audioUrl = URL.createObjectURL(audioBlob);
+    audio.src = audioUrl;
+    btnPlay.disabled = false; btnSave.disabled = false;
+    const kb = Math.round(audioBlob.size / 1024);
+    say(`Dublagem gravada (${kb} KB). Toque em "Ouvir"!`);
+  };
+
+  btnRec.disabled = true; btnPlay.disabled = true; btnSave.disabled = true;
+  video.pause(); video.currentTime = 0;
+
+  // contagem regressiva
+  countdown.style.display = 'flex';
+  for (let n = 3; n >= 1; n--) {
+    countdown.textContent = n;
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  countdown.style.display = 'none';
+
+  recording = true;
+  recorder.start();
+  video.muted = true;
+  video.play();
+  recBadge.style.display = 'block';
+  btnRec.textContent = '⏹️ Parar gravação';
+  btnRec.disabled = false;
+  say('Grave sua voz! A gravação para sozinha quando o vídeo acabar.');
+});
+
+function stopRecording() {
+  if (!recording) return;
+  recording = false;
+  recorder.stop();
+  video.pause();
+  recBadge.style.display = 'none';
+  btnRec.textContent = '🔴 Gravar minha dublagem';
+}
+
+video.addEventListener('ended', () => { if (recording) stopRecording(); });
+
+// 3) Ouvir dublagem + vídeo juntos
+btnPlay.addEventListener('click', async () => {
+  if (!audioBlob) return;
+  video.muted = true;
+  video.currentTime = 0;
+  audio.currentTime = 0;
+  try {
+    await Promise.all([video.play(), audio.play()]);
+    say('Tocando sua dublagem...');
+  } catch (e) {
+    say('Não consegui tocar. Tente de novo.', 'err');
+  }
+});
+audio.addEventListener('ended', () => say('Fim! Pode regravar ou testar outro vídeo.'));
+
+// 4) Baixar áudio
+btnSave.addEventListener('click', () => {
+  if (!audioBlob) return;
+  const a = document.createElement('a');
+  a.href = audioUrl;
+  a.download = 'minha-dublagem.' + (audioBlob.type.includes('mp4') ? 'm4a' : 'webm');
+  a.click();
+});
+
+if (!navigator.mediaDevices || !window.MediaRecorder) {
+  say('Este navegador não suporta gravação. Use o Chrome do Android.', 'err');
+}
+</script>
+</body>
+</html>
