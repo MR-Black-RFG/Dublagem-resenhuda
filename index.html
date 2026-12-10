@@ -9,10 +9,43 @@
   body {
     margin: 0; padding: 16px; font-family: system-ui, sans-serif;
     background: #14141c; color: #f2f2f7; min-height: 100vh;
-    display: flex; flex-direction: column; gap: 14px; align-items: center;
   }
+  .screen { display: none; flex-direction: column; gap: 14px; align-items: center; }
+  .screen.active { display: flex; }
   h1 { margin: 4px 0 0; font-size: 1.5rem; }
   p.sub { margin: 0; opacity: .7; font-size: .9rem; text-align: center; }
+  .col { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 480px; }
+  input[type=text] {
+    width: 100%; padding: 16px; font-size: 1.1rem; border-radius: 12px;
+    border: 2px solid #3a3a4a; background: #1e1e2a; color: #fff; text-align: center;
+  }
+  input#codeInput { text-transform: uppercase; letter-spacing: .4em; font-weight: 800; }
+  button, label.btn {
+    border: 0; border-radius: 12px; padding: 16px; font-size: 1.05rem; font-weight: 700;
+    background: #6c5ce7; color: #fff; text-align: center; cursor: pointer;
+  }
+  button.rec { background: #e5383b; }
+  button.green { background: #00b894; }
+  button.gray { background: #3a3a4a; }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+  #msg, #homeMsg, #lobbyMsg { min-height: 1.4em; text-align: center; font-size: .9rem; max-width: 480px; }
+  .err { color: #ff7675; }
+  .warn { color: #fdcb6e; }
+  hr { width: 100%; max-width: 480px; border: 0; border-top: 1px solid #2c2c3a; margin: 4px 0; }
+
+  /* lobby */
+  .codeBox {
+    font-size: 3rem; font-weight: 900; letter-spacing: .3em; padding: 10px 10px 10px 28px;
+    background: #1e1e2a; border: 2px dashed #6c5ce7; border-radius: 16px;
+  }
+  ul#players { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 8px; }
+  ul#players li {
+    background: #1e1e2a; border-radius: 12px; padding: 14px 16px; font-size: 1.1rem; font-weight: 600;
+    display: flex; justify-content: space-between;
+  }
+  ul#players li.me { border: 2px solid #00b894; }
+
+  /* treino */
   .stage {
     position: relative; width: 100%; max-width: 480px; background: #000;
     border-radius: 14px; overflow: hidden; aspect-ratio: 16 / 9;
@@ -28,57 +61,222 @@
     position: absolute; top: 10px; left: 10px; background: #e5383b; color: #fff;
     padding: 4px 10px; border-radius: 999px; font-size: .8rem; font-weight: 700; display: none;
   }
-  .btns { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 480px; }
-  button, label.btn {
-    border: 0; border-radius: 12px; padding: 16px; font-size: 1.05rem; font-weight: 700;
-    background: #6c5ce7; color: #fff; text-align: center; cursor: pointer;
-  }
-  button.rec { background: #e5383b; }
-  button.green { background: #00b894; }
-  button.gray { background: #3a3a4a; }
-  button:disabled { opacity: .35; cursor: not-allowed; }
-  #msg { min-height: 1.4em; text-align: center; font-size: .9rem; max-width: 480px; }
-  #msg.err { color: #ff7675; }
-  #msg.warn { color: #fdcb6e; }
   input[type=file] { display: none; }
 </style>
 </head>
 <body>
-  <h1>🎙️ Dublagem</h1>
-  <p class="sub">Dica: use fones de ouvido para o microfone não captar o som do vídeo.</p>
 
+<!-- ============ TELA INICIAL ============ -->
+<div id="sHome" class="screen active">
+  <h1>🎙️ Dublagem</h1>
+  <p class="sub">Duble cenas com os amigos!</p>
+  <div class="col">
+    <input id="nameInput" type="text" maxlength="12" placeholder="Seu apelido" autocomplete="off">
+    <button id="btnCreate">➕ Criar sala</button>
+    <hr>
+    <input id="codeInput" type="text" maxlength="4" placeholder="CÓDIGO" autocomplete="off">
+    <button id="btnJoin" class="green">🚪 Entrar na sala</button>
+    <div id="homeMsg"></div>
+    <hr>
+    <button id="btnTrain" class="gray">🎧 Modo treino (sozinho)</button>
+  </div>
+</div>
+
+<!-- ============ SALA (LOBBY) ============ -->
+<div id="sLobby" class="screen">
+  <h1>Sala</h1>
+  <p class="sub">Passe este código para os amigos:</p>
+  <div id="lobbyCode" class="codeBox">----</div>
+  <div class="col">
+    <ul id="players"></ul>
+    <div id="lobbyMsg"></div>
+    <button id="btnStart" disabled>▶️ Começar (em breve)</button>
+    <button id="btnLeave" class="gray">⬅️ Sair da sala</button>
+  </div>
+</div>
+
+<!-- ============ MODO TREINO ============ -->
+<div id="sTrain" class="screen">
+  <h1>🎧 Modo treino</h1>
+  <p class="sub">Dica: use fones de ouvido para o microfone não captar o som do vídeo.</p>
   <div class="stage">
     <div id="placeholder">Escolha um vídeo da galeria para começar</div>
     <video id="video" playsinline muted preload="auto"></video>
     <div id="countdown"></div>
     <div id="recBadge">● GRAVANDO</div>
   </div>
-
   <div id="msg"></div>
-
-  <div class="btns">
+  <div class="col">
     <label class="btn" for="file">📁 Escolher vídeo da galeria</label>
     <input id="file" type="file" accept="video/*">
-
     <button id="btnRec" class="rec" disabled>🔴 Gravar minha dublagem</button>
     <button id="btnPlay" class="green" disabled>▶️ Ouvir dublagem + vídeo</button>
     <button id="btnSave" class="gray" disabled>💾 Baixar áudio da dublagem</button>
+    <button id="btnBack" class="gray">⬅️ Voltar</button>
   </div>
-
   <audio id="audio" preload="auto"></audio>
+</div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const $ = id => document.getElementById(id);
+
+/* ================== CONFIGURAÇÃO DO SUPABASE ================== */
+const SUPABASE_URL = 'https://hfhljrfyrcganmgukhvz.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_7NYGS3TY1d3NSQnrg5C-yw_h2F3vrti';
+let sb = null;
+try { sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch (e) {}
+
+/* ================== TELAS ================== */
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  $(id).classList.add('active');
+}
+function setMsg(el, text, kind = '') { el.textContent = text; el.className = kind; }
+
+/* ================== SESSÃO (lembra a sala se recarregar) ================== */
+let session = null; // { playerId, roomCode, name, isHost }
+function saveSession() { try { localStorage.setItem('dub_session', JSON.stringify(session)); } catch (e) {} }
+function clearSession() { session = null; try { localStorage.removeItem('dub_session'); } catch (e) {} }
+function loadSession() { try { return JSON.parse(localStorage.getItem('dub_session')); } catch (e) { return null; } }
+
+/* ================== SALAS ================== */
+const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // sem I e O para não confundir
+function genCode() {
+  let c = '';
+  for (let i = 0; i < 4; i++) c += LETTERS[Math.floor(Math.random() * LETTERS.length)];
+  return c;
+}
+function getName() {
+  const n = $('nameInput').value.trim();
+  if (!n) { setMsg($('homeMsg'), 'Digite seu apelido primeiro.', 'err'); return null; }
+  try { localStorage.setItem('dub_name', n); } catch (e) {}
+  return n;
+}
+
+$('btnCreate').addEventListener('click', async () => {
+  if (!sb) return setMsg($('homeMsg'), 'Não consegui conectar ao servidor.', 'err');
+  const name = getName(); if (!name) return;
+  setMsg($('homeMsg'), 'Criando sala...');
+  $('btnCreate').disabled = true;
+  try {
+    let code = null;
+    for (let i = 0; i < 6; i++) {
+      const c = genCode();
+      const { error } = await sb.from('rooms').insert({ code: c });
+      if (!error) { code = c; break; }
+      if (error.code !== '23505') throw error; // 23505 = código repetido, tenta outro
+    }
+    if (!code) throw new Error('Não achei um código livre.');
+    const { data, error } = await sb.from('players')
+      .insert({ room_code: code, name, is_host: true }).select().single();
+    if (error) throw error;
+    session = { playerId: data.id, roomCode: code, name, isHost: true };
+    saveSession();
+    enterLobby();
+  } catch (e) {
+    setMsg($('homeMsg'), 'Erro ao criar sala: ' + (e.message || e), 'err');
+  }
+  $('btnCreate').disabled = false;
+});
+
+$('btnJoin').addEventListener('click', async () => {
+  if (!sb) return setMsg($('homeMsg'), 'Não consegui conectar ao servidor.', 'err');
+  const name = getName(); if (!name) return;
+  const code = $('codeInput').value.trim().toUpperCase();
+  if (code.length !== 4) return setMsg($('homeMsg'), 'O código tem 4 letras.', 'err');
+  setMsg($('homeMsg'), 'Entrando...');
+  $('btnJoin').disabled = true;
+  try {
+    const { data: room, error: e1 } = await sb.from('rooms').select('code').eq('code', code).maybeSingle();
+    if (e1) throw e1;
+    if (!room) { setMsg($('homeMsg'), 'Sala não encontrada. Confira o código.', 'err'); $('btnJoin').disabled = false; return; }
+    const { count } = await sb.from('players').select('id', { count: 'exact', head: true }).eq('room_code', code);
+    if (count >= 8) { setMsg($('homeMsg'), 'Sala cheia (máx. 8).', 'err'); $('btnJoin').disabled = false; return; }
+    const { data, error } = await sb.from('players')
+      .insert({ room_code: code, name, is_host: false }).select().single();
+    if (error) throw error;
+    session = { playerId: data.id, roomCode: code, name, isHost: false };
+    saveSession();
+    enterLobby();
+  } catch (e) {
+    setMsg($('homeMsg'), 'Erro ao entrar: ' + (e.message || e), 'err');
+  }
+  $('btnJoin').disabled = false;
+});
+
+/* ================== LOBBY ================== */
+let pollTimer = null;
+
+function enterLobby() {
+  setMsg($('homeMsg'), '');
+  $('lobbyCode').textContent = session.roomCode;
+  show('sLobby');
+  refreshPlayers();
+  clearInterval(pollTimer);
+  pollTimer = setInterval(refreshPlayers, 2000);
+}
+
+async function refreshPlayers() {
+  if (!session) return;
+  const { data, error } = await sb.from('players').select('*')
+    .eq('room_code', session.roomCode).order('created_at');
+  if (error) { setMsg($('lobbyMsg'), 'Reconectando...', 'warn'); return; }
+  // se eu não estou mais na lista, a sala acabou (o anfitrião saiu)
+  if (!data.some(p => p.id === session.playerId)) {
+    leaveLocal('A sala foi encerrada.');
+    return;
+  }
+  const ul = $('players');
+  ul.innerHTML = '';
+  data.forEach(p => {
+    const li = document.createElement('li');
+    if (p.id === session.playerId) li.className = 'me';
+    const left = document.createElement('span');
+    left.textContent = p.name + (p.id === session.playerId ? ' (você)' : '');
+    const right = document.createElement('span');
+    right.textContent = p.is_host ? '👑' : '';
+    li.append(left, right);
+    ul.appendChild(li);
+  });
+  setMsg($('lobbyMsg'), data.length < 2
+    ? 'Aguardando mais jogadores...'
+    : `${data.length} jogadores na sala.`);
+  $('btnStart').style.display = session.isHost ? '' : 'none';
+}
+
+function leaveLocal(message) {
+  clearInterval(pollTimer);
+  clearSession();
+  show('sHome');
+  setMsg($('homeMsg'), message || '');
+}
+
+$('btnLeave').addEventListener('click', async () => {
+  const s = session;
+  leaveLocal('');
+  if (!s) return;
+  try {
+    if (s.isHost) await sb.from('rooms').delete().eq('code', s.roomCode); // apaga sala e jogadores
+    else await sb.from('players').delete().eq('id', s.playerId);
+  } catch (e) {}
+});
+
+/* ================== MODO TREINO ================== */
 const video = $('video'), audio = $('audio');
 const btnRec = $('btnRec'), btnPlay = $('btnPlay'), btnSave = $('btnSave');
-const msg = $('msg'), countdown = $('countdown'), recBadge = $('recBadge');
-
+const countdown = $('countdown'), recBadge = $('recBadge');
 let recorder = null, chunks = [], recording = false;
 let audioBlob = null, audioUrl = null, videoUrl = null;
+const say = (t, k = '') => setMsg($('msg'), t, k);
 
-function say(text, kind = '') { msg.textContent = text; msg.className = kind; }
+$('btnTrain').addEventListener('click', () => show('sTrain'));
+$('btnBack').addEventListener('click', () => {
+  if (recording) stopRecording();
+  video.pause(); audio.pause();
+  show('sHome');
+});
 
-// 1) Escolher vídeo
 $('file').addEventListener('change', e => {
   const f = e.target.files[0];
   if (!f) return;
@@ -98,20 +296,17 @@ $('file').addEventListener('change', e => {
   video.onerror = () => say('Não consegui abrir esse vídeo. Tente outro.', 'err');
 });
 
-// 2) Gravar
 btnRec.addEventListener('click', async () => {
   if (recording) { stopRecording(); return; }
-
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true }
     });
   } catch (err) {
-    say('Sem acesso ao microfone. Permita o microfone no Chrome e tente de novo.', 'err');
+    say('Sem acesso ao microfone. Permita o microfone no navegador e tente de novo.', 'err');
     return;
   }
-
   const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
     .find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
   recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
@@ -124,21 +319,16 @@ btnRec.addEventListener('click', async () => {
     audioUrl = URL.createObjectURL(audioBlob);
     audio.src = audioUrl;
     btnPlay.disabled = false; btnSave.disabled = false;
-    const kb = Math.round(audioBlob.size / 1024);
-    say(`Dublagem gravada (${kb} KB). Toque em "Ouvir"!`);
+    say(`Dublagem gravada (${Math.round(audioBlob.size / 1024)} KB). Toque em "Ouvir"!`);
   };
-
   btnRec.disabled = true; btnPlay.disabled = true; btnSave.disabled = true;
   video.pause(); video.currentTime = 0;
-
-  // contagem regressiva
   countdown.style.display = 'flex';
   for (let n = 3; n >= 1; n--) {
     countdown.textContent = n;
     await new Promise(r => setTimeout(r, 1000));
   }
   countdown.style.display = 'none';
-
   recording = true;
   recorder.start();
   video.muted = true;
@@ -157,10 +347,8 @@ function stopRecording() {
   recBadge.style.display = 'none';
   btnRec.textContent = '🔴 Gravar minha dublagem';
 }
-
 video.addEventListener('ended', () => { if (recording) stopRecording(); });
 
-// 3) Ouvir dublagem + vídeo juntos
 btnPlay.addEventListener('click', async () => {
   if (!audioBlob) return;
   video.muted = true;
@@ -169,13 +357,10 @@ btnPlay.addEventListener('click', async () => {
   try {
     await Promise.all([video.play(), audio.play()]);
     say('Tocando sua dublagem...');
-  } catch (e) {
-    say('Não consegui tocar. Tente de novo.', 'err');
-  }
+  } catch (e) { say('Não consegui tocar. Tente de novo.', 'err'); }
 });
 audio.addEventListener('ended', () => say('Fim! Pode regravar ou testar outro vídeo.'));
 
-// 4) Baixar áudio
 btnSave.addEventListener('click', () => {
   if (!audioBlob) return;
   const a = document.createElement('a');
@@ -184,9 +369,17 @@ btnSave.addEventListener('click', () => {
   a.click();
 });
 
-if (!navigator.mediaDevices || !window.MediaRecorder) {
-  say('Este navegador não suporta gravação. Use o Chrome do Android.', 'err');
-}
+/* ================== INÍCIO ================== */
+(async function init() {
+  try { $('nameInput').value = localStorage.getItem('dub_name') || ''; } catch (e) {}
+  if (!sb) { setMsg($('homeMsg'), 'Não consegui carregar o servidor. Verifique a internet.', 'err'); return; }
+  const s = loadSession();
+  if (s) {
+    const { data } = await sb.from('players').select('id').eq('id', s.playerId).maybeSingle();
+    if (data) { session = s; enterLobby(); }
+    else clearSession();
+  }
+})();
 </script>
 </body>
 </html>
