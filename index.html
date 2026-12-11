@@ -48,6 +48,7 @@
   }
   ul.plist li.me { border: 2px solid #00b894; }
   ul.plist li small { display: block; opacity: .65; font-weight: 400; font-size: .85rem; }
+  ul.plist li.active { background: #2d2550; box-shadow: 0 0 0 2px #6c5ce7; }
 
   .stage {
     position: relative; width: 100%; max-width: 480px; background: #000;
@@ -131,8 +132,25 @@
       <ul id="lobbyParts" class="plist"></ul>
     </div>
 
+    <button id="btnRehearse" class="gray hidden">🎭 Ensaiar minhas falas</button>
     <button id="btnStart" class="green" disabled>▶️ Começar</button>
     <button id="btnLeave" class="gray">⬅️ Sair da sala</button>
+  </div>
+</div>
+
+<!-- ============ ENSAIO ============ -->
+<div id="sRehearse" class="screen">
+  <h1>🎭 Ensaio</h1>
+  <p class="sub">Ninguém é gravado aqui. Treine suas falas com o vídeo.</p>
+  <div class="stage">
+    <video id="hVideo" playsinline muted preload="auto"></video>
+    <div id="hTurn" class="turn hidden"></div>
+  </div>
+  <div class="col">
+    <div id="hMsg" class="msg"></div>
+    <button id="hPlay" class="green">▶️ Ensaiar</button>
+    <ul id="hList" class="plist"></ul>
+    <button id="hBack" class="gray">⬅️ Voltar para a sala</button>
   </div>
 </div>
 
@@ -205,6 +223,7 @@ try { sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch (e)
 
 /* ================== UTILIDADES ================== */
 function show(id) {
+  if (id !== 'sRehearse') { try { stopRehearsalLoop(); } catch (e) {} }
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   $(id).classList.add('active');
 }
@@ -376,9 +395,11 @@ async function tick() {
     }
 
     if (room.status === 'lobby') {
-      if (currentScreen() !== 'sLobby') { resetRoundLocal(); show('sLobby'); }
+      const cs = currentScreen();
+      if (cs !== 'sLobby' && cs !== 'sRehearse') { resetRoundLocal(); show('sLobby'); }
       renderLobby();
       maybePrepareVideo();
+      if (cs === 'sRehearse') renderRehearsalList();
     } else if (room.status === 'recording') {
       maybePrepareVideo();
       if (recFlowFor !== room.video_path) startRecordFlow();
@@ -411,6 +432,7 @@ function renderLobby() {
 
   $('hostPanel').classList.toggle('hidden', !isHost);
   $('btnStart').classList.toggle('hidden', !isHost);
+  $('btnRehearse').classList.toggle('hidden', !(room.video_path && localVideoUrl && parts.length > 0));
 
   let lm = players.length < 2 ? 'Aguardando mais jogadores... (dá para testar sozinho também)' : `${players.length} jogadores na sala.`;
   if (!micOk) lm += ' ⚠️ Microfone bloqueado: permita o microfone no navegador.';
@@ -957,6 +979,120 @@ $('btnNewRound').addEventListener('click', async () => {
   $('btnNewRound').disabled = false;
   tick();
 });
+
+/* ================== ENSAIO ================== */
+const hVideo = $('hVideo');
+let rehearsing = false, lastRehearsalSig = '', hItems = [], hActiveId = null;
+
+function setHTurn(text, mine) {
+  const el = $('hTurn');
+  el.classList.toggle('hidden', !text);
+  el.textContent = text || '';
+  el.classList.toggle('me', !!mine);
+}
+
+function stopRehearsalLoop() {
+  rehearsing = false;
+  try { hVideo.pause(); } catch (e) {}
+  try { $('hPlay').textContent = '▶️ Ensaiar'; setHTurn(''); } catch (e) {}
+}
+
+function renderRehearsalList() {
+  if (localVideoUrl && hVideo.dataset.src !== localVideoUrl) {
+    stopRehearsalLoop();
+    hVideo.dataset.src = localVideoUrl;
+    hVideo.src = localVideoUrl;
+    hVideo.muted = true;
+  }
+  const sig = parts.map(p => [p.id, p.player_id, p.start_s, p.end_s, p.label || ''].join('|')).join(';')
+    + '#' + players.map(p => p.id + p.name).join(',');
+  if (sig === lastRehearsalSig) return;
+  lastRehearsalSig = sig;
+
+  const ul = $('hList');
+  ul.innerHTML = '';
+  hItems = [];
+  hActiveId = null;
+  parts.forEach(p => {
+    const mine = p.player_id === session.playerId;
+    const li = document.createElement('li');
+    li.style.cursor = 'pointer';
+    if (mine) li.className = 'me';
+    const left = document.createElement('span');
+    const b = document.createElement('b');
+    b.textContent = nameOf(p.player_id) + (mine ? ' (você)' : '');
+    const small = document.createElement('small');
+    small.textContent = (p.label ? p.label + ' · ' : '') + fmt(p.start_s) + ' → ' + fmt(p.end_s);
+    left.append(b, small);
+    const right = document.createElement('span');
+    right.textContent = mine ? '🎙️' : '';
+    li.append(left, right);
+    li.addEventListener('click', () => startRehearsal(Math.max(0, Number(p.start_s) - 2)));
+    ul.appendChild(li);
+    hItems.push({ id: p.id, li });
+  });
+
+  const n = parts.filter(p => p.player_id === session.playerId).length;
+  if (!parts.length) setMsg($('hMsg'), 'Ainda não há falas definidas.', 'warn');
+  else if (n) setMsg($('hMsg'), `Você tem ${n} fala(s) (borda verde). Toque em uma fala para ensaiar a partir dela.`);
+  else setMsg($('hMsg'), 'Você não tem falas nesta cena. Só assista 👀');
+}
+
+function updateRehearsalUI(t) {
+  const active = parts.find(p => t >= Number(p.start_s) - 0.05 && t <= Number(p.end_s));
+  const mineList = parts.filter(p => p.player_id === session.playerId);
+  if (active) {
+    const mine = active.player_id === session.playerId;
+    const lb = active.label ? ' — ' + active.label : '';
+    setHTurn(mine ? '🎙️ SUA VEZ!' + lb : '💬 ' + nameOf(active.player_id) + lb, mine);
+  } else {
+    const next = mineList.find(p => Number(p.start_s) > t);
+    if (next) {
+      const w = Number(next.start_s) - t;
+      setHTurn(w <= 3 ? '⚠️ Prepare-se! Sua fala em ' + Math.ceil(w) + 's' : 'Sua próxima fala em ' + Math.round(w) + 's', false);
+    } else {
+      setHTurn(mineList.length ? 'Você terminou 🎉' : '', false);
+    }
+  }
+  const id = active ? active.id : null;
+  if (id !== hActiveId) {
+    hActiveId = id;
+    hItems.forEach(it => it.li.classList.toggle('active', it.id === id));
+  }
+}
+
+function rehearsalFrame() {
+  if (!rehearsing) return;
+  updateRehearsalUI(hVideo.currentTime);
+  if (hVideo.ended) {
+    stopRehearsalLoop();
+    setHTurn('Fim do ensaio 🎬', false);
+    return;
+  }
+  requestAnimationFrame(rehearsalFrame);
+}
+
+function startRehearsal(from) {
+  if (!localVideoUrl) return setMsg($('hMsg'), 'O vídeo não está disponível neste aparelho.', 'err');
+  hVideo.muted = true;
+  if (typeof from === 'number') hVideo.currentTime = from;
+  else if (hVideo.ended || (hVideo.duration && hVideo.currentTime >= hVideo.duration - 0.2)) hVideo.currentTime = 0;
+  hVideo.play().then(() => {
+    if (!rehearsing) { rehearsing = true; $('hPlay').textContent = '⏹️ Parar'; rehearsalFrame(); }
+  }).catch(() => setMsg($('hMsg'), 'Não consegui tocar o vídeo. Tente de novo.', 'err'));
+}
+
+$('hPlay').addEventListener('click', () => { if (rehearsing) stopRehearsalLoop(); else startRehearsal(); });
+$('hBack').addEventListener('click', () => show('sLobby'));
+$('btnRehearse').addEventListener('click', () => {
+  if (!localVideoUrl || !parts.length) return;
+  lastRehearsalSig = '';
+  renderRehearsalList();
+  try { hVideo.currentTime = 0; } catch (e) {}
+  setHTurn('');
+  show('sRehearse');
+});
+hVideo.addEventListener('loadedmetadata', () => { try { if (!rehearsing) hVideo.currentTime = 0.01; } catch (e) {} });
 
 /* ================== MODO TREINO ================== */
 const video = $('video'), audio = $('audio');
